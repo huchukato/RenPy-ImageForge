@@ -25,6 +25,7 @@ MODELS = {
 }
 
 VALID_SCALES = (2, 3, 4)
+MODELS_ONLY_4X = {"realesrgan-x4plus", "realesrgan-x4plus-anime"}
 
 
 def _auto_tile_size(width: int, height: int) -> int:
@@ -136,6 +137,12 @@ def upscale(src_path: str, dst_path: str, settings: UpscaleSettings,
 
     if settings.scale not in VALID_SCALES:
         raise RuntimeError(f"Scala non valida: {settings.scale}. Validi: {VALID_SCALES}")
+
+    if settings.model in MODELS_ONLY_4X and settings.scale != 4:
+        raise RuntimeError(
+            f"Il modello {settings.model} supporta solo scala x4. "
+            "Usa scale=4 oppure scegli realesr-animevideov3."
+        )
 
     # Tile size: 0 = calcolo automatico in base alla dimensione dell'immagine.
     # Così l'utente non deve mai toccare il valore a mano.
