@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..cropper import CropSettings, Anchor, ASPECT_PRESETS
-from ..upscaler import UpscaleSettings, MODELS, VALID_SCALES, status_message
+from ..upscaler import (
+    UpscaleSettings, MODELS, MODELS_ONLY_4X, VALID_SCALES, status_message
+)
 from ..i18n import tr
 
 
@@ -253,6 +255,8 @@ class SettingsPanel(QWidget):
         self.model_combo = QComboBox()
         for mid, desc in MODELS.items():
             self.model_combo.addItem(f"{mid} \u2014 {desc}", mid)
+        # Default che supporta scale 2/3/4; i modelli x4plus richiedono x4.
+        self.model_combo.setCurrentIndex(self.model_combo.findData("realesr-animevideov3"))
         self._model_label = QLabel()
         up_layout.addRow(self._model_label, self.model_combo)
 
@@ -336,14 +340,17 @@ class SettingsPanel(QWidget):
         self.inplace_check.toggled.connect(self.changed)
         self.upscale_check.toggled.connect(self._on_upscale_toggled)
         self.upscale_check.toggled.connect(self.changed)
+        self.scale_combo.currentIndexChanged.connect(self._on_scale_changed)
         self.scale_combo.currentIndexChanged.connect(self.changed)
+        self.model_combo.currentIndexChanged.connect(self._on_model_changed)
         self.model_combo.currentIndexChanged.connect(self.changed)
         self.tile_spin.valueChanged.connect(self.changed)
         self.tta_check.toggled.connect(self.changed)
 
     def _apply_preset(self, name: str):
         widgets = [self.aspect_combo, self.resize_check, self.resize_w,
-                   self.resize_h, self.upscale_check, self.scale_combo]
+                   self.resize_h, self.upscale_check, self.scale_combo,
+                   self.model_combo]
         for w in widgets:
             w.blockSignals(True)
 
@@ -369,6 +376,11 @@ class SettingsPanel(QWidget):
         idx = self.scale_combo.findData(scale)
         if idx >= 0:
             self.scale_combo.setCurrentIndex(idx)
+        # I preset usano scale 2/3; x4plus richiede x4, quindi usiamo animevideov3.
+        if scale != 4:
+            idx = self.model_combo.findData("realesr-animevideov3")
+            if idx >= 0:
+                self.model_combo.setCurrentIndex(idx)
 
         for w in widgets:
             w.blockSignals(False)
@@ -419,6 +431,28 @@ class SettingsPanel(QWidget):
         for w in (self.scale_combo, self.model_combo, self.tile_spin, self.tta_check):
             w.setEnabled(on)
         self.changed.emit()
+
+    def _on_scale_changed(self):
+        # I modelli x4plus richiedono scala 4: se scale cambia a !=4,
+        # switchiamo automaticamente su realesr-animevideov3.
+        scale = self.scale_combo.currentData()
+        model = self.model_combo.currentData()
+        if scale != 4 and model in MODELS_ONLY_4X:
+            idx = self.model_combo.findData("realesr-animevideov3")
+            if idx >= 0:
+                self.model_combo.blockSignals(True)
+                self.model_combo.setCurrentIndex(idx)
+                self.model_combo.blockSignals(False)
+
+    def _on_model_changed(self):
+        # Se si seleziona un modello x4plus, forziamo la scala a 4.
+        model = self.model_combo.currentData()
+        if model in MODELS_ONLY_4X:
+            idx = self.scale_combo.findData(4)
+            if idx >= 0:
+                self.scale_combo.blockSignals(True)
+                self.scale_combo.setCurrentIndex(idx)
+                self.scale_combo.blockSignals(False)
 
     def _on_inplace_toggled(self, on):
         self.outdir_row.setEnabled(not on)
