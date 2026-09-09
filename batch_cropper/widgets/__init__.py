@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from PySide6.QtCore import Qt, QRectF
+from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import QPainter, QPixmap, QColor, QPen, QFont
 from PySide6.QtWidgets import QWidget
 
@@ -150,11 +150,9 @@ class CropPreviewWidget(QWidget):
             painter.setPen(pen_thin)
             for i in (1, 2):
                 x = rx0 + (rx1 - rx0) * i / 3
-                painter.drawLine(QRectF(x, ry0, x, ry1).topLeft(),
-                                 QRectF(x, ry0, x, ry1).bottomLeft())
+                painter.drawLine(QPointF(x, ry0), QPointF(x, ry1))
                 y = ry0 + (ry1 - ry0) * i / 3
-                painter.drawLine(QRectF(rx0, y, rx1, y).topLeft(),
-                                 QRectF(rx0, y, rx1, y).topRight())
+                painter.drawLine(QPointF(rx0, y), QPointF(rx1, y))
 
         # --- Riepilogo pipeline in basso (2 righe) ---
         ow, oh = self._orig_size
