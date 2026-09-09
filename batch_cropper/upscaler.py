@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Tuple
 
+from PIL import Image
+
 
 # Modelli disponibili nel bundle
 MODELS = {
@@ -23,6 +25,21 @@ MODELS = {
 }
 
 VALID_SCALES = (2, 3, 4)
+
+
+def _auto_tile_size(width: int, height: int) -> int:
+    """Calcola un tile size che minimizzi le cuciture di tiling.
+
+    Su GPU moderne (incluso Apple Silicon con memoria unificata) possiamo
+    usare tile grandi. Per immagini fino a 2K usiamo un singolo tile,
+    altrimenti un tile grande ma ragionevole per evitare artefatti ai bordi.
+    """
+    max_dim = max(width, height)
+    if max_dim <= 1024:
+        return 1024
+    if max_dim <= 2048:
+        return 2048
+    return 2048
 
 
 @dataclass
@@ -97,6 +114,12 @@ def upscale(src_path: str, dst_path: str, settings: UpscaleSettings,
     if settings.scale not in VALID_SCALES:
         raise RuntimeError(f"Scala non valida: {settings.scale}. Validi: {VALID_SCALES}")
 
+    # Tile size: 0 = calcolo automatico in base alla dimensione dell'immagine.
+    # Così l'utente non deve mai toccare il valore a mano.
+    with Image.open(src_path) as img:
+        img_w, img_h = img.size
+    tile_size = settings.tile_size if settings.tile_size > 0 else _auto_tile_size(img_w, img_h)
+
     cmd = [
         binary,
         "-i", src_path,
@@ -104,7 +127,7 @@ def upscale(src_path: str, dst_path: str, settings: UpscaleSettings,
         "-s", str(settings.scale),
         "-n", settings.model,
         "-m", models,
-        "-t", str(settings.tile_size),
+        "-t", str(tile_size),
         "-f", settings.output_format,
     ]
     if settings.tta:
@@ -131,7 +154,6 @@ def upscale(src_path: str, dst_path: str, settings: UpscaleSettings,
     if os.path.exists(expected):
         dst_path = expected
 
-    from PIL import Image
     with Image.open(dst_path) as img:
         return img.size
 

@@ -21,6 +21,19 @@ class AnchorGrid(QWidget):
 
     changed = Signal()
 
+    # Etichette corte per i 9 pulsanti; rendono subito chiaro cosa si seleziona.
+    _LABELS = {
+        Anchor.TOP_LEFT: "TL",
+        Anchor.TOP: "T",
+        Anchor.TOP_RIGHT: "TR",
+        Anchor.LEFT: "L",
+        Anchor.CENTER: "C",
+        Anchor.RIGHT: "R",
+        Anchor.BOTTOM_LEFT: "BL",
+        Anchor.BOTTOM: "B",
+        Anchor.BOTTOM_RIGHT: "BR",
+    }
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._group = QButtonGroup(self)
@@ -37,8 +50,17 @@ class AnchorGrid(QWidget):
         for anchor, row, col in positions:
             btn = QToolButton()
             btn.setCheckable(True)
-            btn.setFixedSize(28, 28)
+            btn.setFixedSize(36, 36)
+            btn.setText(self._LABELS[anchor])
+            btn.setToolTip(anchor.value.replace("-", " ").title())
             btn.setProperty("anchor", anchor.value)
+            btn.setStyleSheet(
+                "QToolButton{background:#3a342c;color:#d8c8b0;"
+                "border:1px solid #6a5e4e;border-radius:4px;font-size:10px;font-weight:bold;}"
+                "QToolButton:checked{background:#b8865c;color:#1a1815;"
+                "border:1px solid #d8a070;}"
+                "QToolButton:hover{background:#5a5045;}"
+            )
             if anchor == Anchor.CENTER:
                 btn.setChecked(True)
             self._group.addButton(btn)
@@ -238,6 +260,10 @@ class SettingsPanel(QWidget):
         self.tile_spin.setRange(0, 4096)
         self.tile_spin.setValue(0)
         self.tile_spin.setSpecialValueText("auto")
+        self.tile_spin.setToolTip(
+            "0 = automatico: il programma sceglie un tile size grande "
+            "in base alla dimensione dell'immagine per evitare cuciture."
+        )
         self._tile_label = QLabel()
         up_layout.addRow(self._tile_label, self.tile_spin)
 
