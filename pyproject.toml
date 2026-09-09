@@ -1,6 +1,6 @@
 [project]
 name = "renpy-imageforge"
-version = "0.2.0"
+version = "0.3.0"
 description = "Tool macOS per crop, resize e upscaling AI di immagini di giochi Ren'Py"
 requires-python = ">=3.10"
 dependencies = [

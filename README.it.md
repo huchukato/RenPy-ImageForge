@@ -98,9 +98,13 @@ Se l'upscaling è disattivato: `originale ──crop + resize──> output`.
 
 | Modello | Uso | Scale |
 |---|---|---|
-| `realesr-animevideov3` | Anime/illustrazioni, veloce | 2/3/4 |
-| `realesrgan-x4plus` | Foto generali, alta qualità (default) | 4 |
+| `realesr-animevideov3` | Anime/illustrazioni, veloce (default) | 2/3/4 |
+| `realesrgan-x4plus` | Foto generali, alta qualità | 4 |
 | `realesrgan-x4plus-anime` | Anime, alta qualità | 4 |
+
+La UI mantiene automaticamente modello e scala coerenti: selezionando un
+modello x4-only la scala viene forzata a x4, mentre passando a scala 2/3
+il modello switcha su `realesr-animevideov3`.
 
 Su Apple Silicon l'inferenza usa **Metal** via MoltenVK (verificato su M2).
 Su Linux/Windows usa **Vulkan**.
@@ -176,6 +180,10 @@ risoluzione con PIL e la classifica rispetto al target full-HD.
 - **"Real-ESRGAN non trovato"**: verifica che `vendor/realesrgan-ncnn-vulkan/`
   contenga il binario eseguibile e la cartella `models/`. Riscarica dalla
   [release v0.2.0](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/releases/tag/v0.2.0).
-- **Immagine nera dopo upscale**: riduci `tile size` (es. 128 o 256) per
-  abbassare l'uso memoria GPU.
+- **Output a collage/sfasciato dopo upscale**: succedeva quando un modello
+  x4-only veniva usato con scala x2/x3. La UI ora previene questa
+  combinazione automaticamente.
+- **GPU out of memory (VK_ERROR_DEVICE_LOST)**: l'upscaler ora rileva
+  l'OOM della GPU e riprova automaticamente con un tile size più piccolo.
+  Non serve più regolare il tile size a mano.
 - **HEIC non si aprono**: `pip install pillow-heif` (già nelle dipendenze).

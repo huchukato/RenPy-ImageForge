@@ -4,6 +4,49 @@ All RenPy ImageForge releases with their respective release notes.
 
 ---
 
+## v0.3.0 — 2026-09-09
+
+Maintenance release focused on upscaler reliability and UI clarity.
+
+### Bug fixes
+
+- **Collage/garbled output with Real-ESRGAN**: the x4-only models
+  (`realesrgan-x4plus`, `realesrgan-x4plus-anime`) produced corrupt
+  images when used with scale x2 or x3. The upscaler now raises a clear
+  error for invalid model/scale combinations, and the UI keeps them
+  consistent automatically.
+- **GPU out of memory (VK_ERROR_DEVICE_LOST)**: Real-ESRGAN on MoltenVK
+  could report `Insufficient Memory` while returning exit code 0 and
+  leaving a partial output file. The upscaler now scans stdout/stderr for
+  GPU OOM markers, removes partial output, and retries with a smaller
+  tile size down to 256px — no manual tile size tuning needed.
+- **Rule-of-thirds overlay in crop preview**: the lines were drawn using
+  `QRectF` with absolute coordinates instead of width/height, producing
+  a random grid instead of two clean thirds lines. Fixed with `QPointF`
+  endpoints.
+- **start.sh used the uv-managed Python**: on some machines the
+  uv-managed Python 3.12.11 is killed by the OS (SIGKILL). `start.sh`
+  now pins `--python 3.12.13` to use the system pyenv Python.
+
+### Improvements
+
+- **Automatic tile size**: when tile size is left at 0 (auto), the
+  upscaler computes a large tile (1024 or 2048) based on image dimensions,
+  minimising tiling seams without manual tuning.
+- **Default model is now `realesr-animevideov3`**: it supports x2/x3/x4
+  and is the safest default for the 1080p/1440p/4K presets.
+- **Anchor grid with labels**: the 3x3 crop anchor buttons now show
+  `TL/T/TR/L/C/R/BL/B/BR` text and a clear checked state (bronze fill),
+  so the active anchor is immediately readable.
+- **Tooltip on tile size spinbox** explaining the auto behaviour.
+
+### Downloads
+- macOS: `dist/RenPy-ImageForge-v0.3.0-macOS.dmg` (native .app)
+- Linux: `dist/RenPy-ImageForge-v0.3.0-Linux.tar.gz` (source + start.sh)
+- Windows: `dist/RenPy-ImageForge-v0.3.0-Windows.zip` (source + start.bat)
+
+---
+
 ## v0.2.0 — 2026-08-28
 
 First public release of RenPy ImageForge — cross-platform tool
