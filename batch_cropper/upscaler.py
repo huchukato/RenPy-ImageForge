@@ -42,6 +42,29 @@ def _auto_tile_size(width: int, height: int) -> int:
     return 2048
 
 
+def _is_gpu_oom(line: str) -> bool:
+    """True se la linea di log indica out-of-memory della GPU/Vulkan."""
+    low = line.lower()
+    return any(
+        marker in low
+        for marker in (
+            "vk_error_device_lost",
+            "insufficient memory",
+            "outofmemory",
+            "out of memory",
+        )
+    )
+
+
+def _has_fatal_error(lines: list[str]) -> bool:
+    """True se l'output contiene un errore fatale di Real-ESRGAN."""
+    for line in lines:
+        low = line.lower()
+        if "vk_error" in low or "insufficient memory" in low or "failed" in low:
+            return True
+    return False
+
+
 @dataclass
 class UpscaleSettings:
     enabled: bool = False
@@ -119,38 +142,64 @@ def upscale(src_path: str, dst_path: str, settings: UpscaleSettings,
     with Image.open(src_path) as img:
         img_w, img_h = img.size
     tile_size = settings.tile_size if settings.tile_size > 0 else _auto_tile_size(img_w, img_h)
+    min_tile = 256
 
-    cmd = [
-        binary,
-        "-i", src_path,
-        "-o", dst_path,
-        "-s", str(settings.scale),
-        "-n", settings.model,
-        "-m", models,
-        "-t", str(tile_size),
-        "-f", settings.output_format,
-    ]
-    if settings.tta:
-        cmd.append("-x")
-
-    proc = subprocess.Popen(
-        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, bufsize=1,
-    )
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        line = line.rstrip()
-        if not line:
-            continue
-        if on_progress is not None:
-            on_progress(line)
-    proc.wait()
-    if proc.returncode != 0:
-        raise RuntimeError(f"Real-ESRGAN fallito (exit {proc.returncode})")
-
-    # Assicura estensione coerente con output_format
+    # Assicura estensione coerente con output_format fin da ora per la cleanup.
     base, _ = os.path.splitext(dst_path)
     expected = f"{base}.{settings.output_format}"
+
+    while True:
+        cmd = [
+            binary,
+            "-i", src_path,
+            "-o", dst_path,
+            "-s", str(settings.scale),
+            "-n", settings.model,
+            "-m", models,
+            "-t", str(tile_size),
+            "-f", settings.output_format,
+        ]
+        if settings.tta:
+            cmd.append("-x")
+
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, bufsize=1,
+        )
+        assert proc.stdout is not None
+        output_lines: list[str] = []
+        for line in proc.stdout:
+            line = line.rstrip()
+            if not line:
+                continue
+            output_lines.append(line)
+            if on_progress is not None:
+                on_progress(line)
+        proc.wait()
+
+        oom = any(_is_gpu_oom(line) for line in output_lines)
+        fatal = _has_fatal_error(output_lines)
+
+        if proc.returncode == 0 and not fatal:
+            break
+
+        # Rimuovi eventuale output parziale prima di riprovare o fallire.
+        for candidate in (expected, dst_path):
+            try:
+                os.remove(candidate)
+            except FileNotFoundError:
+                pass
+
+        if oom and tile_size > min_tile:
+            tile_size = max(tile_size // 2, min_tile)
+            if on_progress is not None:
+                on_progress(f"GPU OOM, riprovo con tile size={tile_size}")
+            continue
+
+        raise RuntimeError(
+            "Real-ESRGAN fallito:\n" + "\n".join(output_lines[-20:])
+        )
+
     if os.path.exists(expected):
         dst_path = expected
 
