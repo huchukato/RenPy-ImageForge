@@ -1,0 +1,130 @@
+name: Release builds
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system libs (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libxkbcommon0
+
+      - name: Install dependencies
+        run: uv sync --extra build
+
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=$(uv run python -c "from batch_cropper import __version__; print(__version__)")
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build with PyInstaller
+        shell: bash
+        run: |
+          SEP=":"
+          if [ "$RUNNER_OS" = "Windows" ]; then SEP=";"; fi
+          cat > _entry.py << 'EOF'
+          from batch_cropper.__main__ import main
+          if __name__ == "__main__":
+              main()
+          EOF
+          ARGS=(
+            --noconfirm --clean --windowed
+            --name "RenPy-ImageForge"
+            --add-data "batch_cropper${SEP}batch_cropper"
+            --add-data "img${SEP}img"
+            --add-data "vendor/realesrgan-ncnn-vulkan${SEP}vendor/realesrgan-ncnn-vulkan"
+            --hidden-import "pillow_heif"
+            --hidden-import "PySide6.QtWidgets"
+            --hidden-import "PySide6.QtCore"
+            --hidden-import "PySide6.QtGui"
+          )
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ARGS+=(--icon "img/logo.icns" --osx-bundle-identifier "com.imageforge.renpy")
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            uv run python -c "from PIL import Image; Image.open('img/logo.icns').save('img/logo.ico', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+            ARGS+=(--icon "img/logo.ico")
+          fi
+          uv run pyinstaller "${ARGS[@]}" _entry.py
+          rm -f _entry.py
+
+      - name: Package macOS DMG
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          STAGING="build/dmg_staging"
+          mkdir -p "$STAGING"
+          cp -R "dist/RenPy-ImageForge.app" "$STAGING/"
+          ln -sf /Applications "$STAGING/Applications"
+          hdiutil create -volname "RenPy-ImageForge v${{ steps.ver.outputs.version }}" \
+            -srcfolder "$STAGING" -ov -format UDZO \
+            "dist/RenPy-ImageForge-v${{ steps.ver.outputs.version }}-macOS.dmg"
+
+      - name: Package Windows ZIP
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          powershell -Command "Compress-Archive -Path 'dist/RenPy-ImageForge' -DestinationPath 'dist/RenPy-ImageForge-v${{ steps.ver.outputs.version }}-Windows.zip' -Force"
+
+      - name: Package Linux TAR.GZ
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          tar -czf "dist/RenPy-ImageForge-v${{ steps.ver.outputs.version }}-Linux.tar.gz" -C dist RenPy-ImageForge
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: renpy-imageforge-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: renpy-imageforge-*
+          merge-multiple: true
+          path: dist
+
+      - name: Extract changelog
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk "/^## \[${VERSION}\]/{f=1;next} /^## \[/{f=0} f" CHANGELOG.md > release_notes.md
+          [ -s release_notes.md ] || echo "(no changelog entry for ${VERSION})" > release_notes.md
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "dist/*"
+          body_path: release_notes.md
+          generate_release_notes: true
