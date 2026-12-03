@@ -10,6 +10,7 @@ fv_scanner.py del progetto RenPy-Fan-Video.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -100,8 +101,25 @@ def extract_rpa_files(game_dir: Path,
     """Estrae tutti i .rpa nella game dir usando rpatool.
 
     Usa un marker (.rpa.extracted) per saltare file già estratti.
+    Il marker contiene la lista dei file estratti: allo skip si verifica
+    che esistano ancora e che l'archivio non sia stato sostituito dopo
+    l'estrazione (es. update del gioco), altrimenti si riestrae.
     Ritorna True se tutto OK.
     """
+
+    def _file_snapshot() -> set:
+        return {str(p.relative_to(game_dir))
+                for p in game_dir.rglob("*") if p.is_file()}
+
+    def _extraction_valid(rpa_file: Path, marker: Path) -> bool:
+        try:
+            if rpa_file.stat().st_mtime > marker.stat().st_mtime:
+                return False
+            files = json.loads(marker.read_text()).get("files")
+        except Exception:
+            return False
+        return bool(files) and all((game_dir / rel).exists() for rel in files)
+
     rpa_files = sorted(game_dir.glob("*.rpa"))
     if not rpa_files:
         log("Nessun file .rpa trovato")
@@ -116,11 +134,14 @@ def extract_rpa_files(game_dir: Path,
 
         marker = rpa_file.with_suffix(".rpa.extracted")
         if marker.exists():
-            log(f"Già estratto, salto: {rpa_file.name}")
-            continue
+            if _extraction_valid(rpa_file, marker):
+                log(f"Già estratto, salto: {rpa_file.name}")
+                continue
+            log(f"Contenuto di {rpa_file.name} mancante o archivio aggiornato: riestraggo")
 
         log(f"Estrazione di {rpa_file.name}...")
         try:
+            before = _file_snapshot()
             result = subprocess.run(
                 _python_cmd() + [str(rpatool), "-x",
                  str(rpa_file), "-o", str(game_dir)],
@@ -129,12 +150,13 @@ def extract_rpa_files(game_dir: Path,
             if result.returncode != 0:
                 log(f"Errore estrazione {rpa_file.name}: {result.stderr}")
                 return False
+            new_files = _file_snapshot() - before
         except Exception as e:
             log(f"Errore: {e}")
             return False
 
         try:
-            marker.touch()
+            marker.write_text(json.dumps({"files": sorted(new_files)}))
             log(f"Estratto: {rpa_file.name}")
         except Exception:
             pass

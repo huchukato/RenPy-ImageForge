@@ -27,6 +27,10 @@ GUI redesign release: the settings panel now mirrors the real processing pipelin
 - New README (EN/IT) with banner, badges and feature table.
 - `format` option "Same as source" available in folder mode.
 
+### Fixed
+
+- `.rpa` re-extraction: a stale `.rpa.extracted` marker could skip extraction even when the extracted files were gone (e.g. after a game update). The marker now records the extracted file list and re-extracts when verification fails or the archive is newer.
+
 ## [0.3.2] — 2026-12-03
 
 ### Fixed
