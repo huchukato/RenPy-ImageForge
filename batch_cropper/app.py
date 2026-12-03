@@ -8,11 +8,14 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QDragEnterEvent, QDropEvent, QIcon, QPixmap
+from PySide6.QtGui import (
+    QAction, QActionGroup, QDesktopServices, QDragEnterEvent, QDropEvent, QIcon, QPixmap,
+)
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QSplitter,
-    QListWidget, QListWidgetItem, QPushButton, QProgressBar, QPlainTextEdit,
-    QLabel, QFileDialog, QMessageBox, QAbstractItemView, QStatusBar,
+    QApplication, QDialog, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
+    QSplitter, QListWidget, QListWidgetItem, QPushButton, QProgressBar,
+    QPlainTextEdit, QLabel, QFileDialog, QMessageBox, QAbstractItemView,
+    QStatusBar,
 )
 
 from .cropper import is_supported_input, SUPPORTED_INPUT_EXT
@@ -21,6 +24,44 @@ from .widgets import CropPreviewWidget
 from .widgets.settings_panel import SettingsPanel
 from .widgets.renpy_dialog import RenpyDialog
 from .i18n import tr, set_language, get_language, LANGUAGES
+
+
+BG_DIM_ALPHA = 105  # 0 = immagine piena, 255 = nero
+
+
+class CentralWidget(QWidget):
+    """Central widget che dipinge lo sfondo in modalita' cover
+    (scala mantenendo le proporzioni e ritaglia l'eccesso, centrato)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from .theme import BG_PATH
+        self._bg = QPixmap(BG_PATH) if BG_PATH else QPixmap()
+        self._scaled = QPixmap()
+        self._scaled_size = None
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._bg.isNull():
+            return
+        from PySide6.QtGui import QPainter
+        ww, wh = self.width(), self.height()
+        if self._scaled_size != (ww, wh):
+            iw, ih = self._bg.width(), self._bg.height()
+            scale = max(ww / iw, wh / ih)
+            tw, th = max(1, int(iw * scale)), max(1, int(ih * scale))
+            self._scaled = self._bg.scaled(
+                tw, th, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            self._scaled_size = (ww, wh)
+        p = QPainter(self)
+        x = (ww - self._scaled.width()) // 2
+        y = (wh - self._scaled.height()) // 2
+        p.drawPixmap(x, y, self._scaled)
+        # velo scuro: mantiene il file originale nitido e regola la
+        # leggibilità senza derivare una versione scurita su disco
+        from PySide6.QtGui import QColor
+        p.fillRect(self.rect(), QColor(0, 0, 0, BG_DIM_ALPHA))
+        p.end()
 
 
 class FileListWidget(QListWidget):
@@ -32,6 +73,18 @@ class FileListWidget(QListWidget):
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.InternalMove)
         self.setAlternatingRowColors(True)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self.count() == 0:
+            from PySide6.QtGui import QPainter, QColor
+            from .i18n import tr as _tr
+            from . import theme
+            p = QPainter(self.viewport())
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.drawText(self.viewport().rect(), Qt.AlignCenter,
+                       _tr("empty_list_hint"))
+            p.end()
 
     def dragEnterEvent(self, e: QDragEnterEvent):
         if e.mimeData().hasUrls():
@@ -77,11 +130,86 @@ class FileListWidget(QListWidget):
         return [self.item(i).data(Qt.UserRole) for i in range(self.count())]
 
 
+class InfoDialog(QDialog):
+    """Dialog info: banner, versione, crediti, link GitHub + BMC."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from . import __version__, theme
+        from .upscaler import status_message
+        self.setWindowTitle("Info")
+        self.setModal(True)
+        img_dir = Path(theme.BG_PATH).parent if theme.BG_PATH else (
+            Path(__file__).resolve().parent.parent / "img")
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+
+        banner = QLabel()
+        banner.setAlignment(Qt.AlignCenter)
+        bmp = img_dir / "banner.jpeg"
+        if bmp.is_file():
+            pix = QPixmap(str(bmp)).scaledToWidth(520, Qt.SmoothTransformation)
+            banner.setPixmap(pix)
+        lay.addWidget(banner)
+
+        body = QWidget()
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(20, 10, 20, 14)
+        bl.setSpacing(4)
+
+        title = QLabel(f"RenPy ImageForge — v{__version__}")
+        title.setAlignment(Qt.AlignCenter)
+        title.setStyleSheet("font-size:15px;font-weight:bold;")
+        bl.addWidget(title)
+
+        for txt in (tr("info_author"), tr("info_license")):
+            l = QLabel(txt)
+            l.setAlignment(Qt.AlignCenter)
+            l.setStyleSheet(f"color:{theme.TEXT_DIM};")
+            bl.addWidget(l)
+
+        url = "https://github.com/huchukato/RenPy-ImageForge"
+        link = QLabel(f'<a href="{url}" style="color:{theme.TEAL};">{url}</a>')
+        link.setAlignment(Qt.AlignCenter)
+        link.setOpenExternalLinks(True)
+        bl.addWidget(link)
+
+        tech = QLabel(f"Python {platform.python_version()} · {platform.machine()}"
+                      f" · {status_message().splitlines()[0]}")
+        tech.setAlignment(Qt.AlignCenter)
+        tech.setStyleSheet(f"color:{theme.TEXT_DIM};font-size:10px;")
+        tech.setWordWrap(True)
+        bl.addWidget(tech)
+
+        bmc_file = img_dir / "bmc-button.png"
+        if bmc_file.is_file():
+            bmc = QLabel()
+            bmc.setPixmap(QPixmap(str(bmc_file)).scaledToWidth(
+                170, Qt.SmoothTransformation))
+            bmc.setAlignment(Qt.AlignCenter)
+            bmc.setCursor(Qt.PointingHandCursor)
+            bmc.mouseReleaseEvent = lambda _e: QDesktopServices.openUrl(
+                QUrl("https://buymeacoffee.com/huchukato"))
+            bl.addSpacing(6)
+            bl.addWidget(bmc)
+
+        close_btn = QPushButton(tr("close"))
+        close_btn.setProperty("flat", True)
+        close_btn.clicked.connect(self.accept)
+        bl.addSpacing(8)
+        bl.addWidget(close_btn, 0, Qt.AlignHCenter)
+        lay.addWidget(body)
+        self.adjustSize()
+        self.setFixedSize(self.size())
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("RenPy ImageForge")
-        self.resize(1280, 820)
+        self.resize(1024, 1024)
         self._worker = None
         self._thread = None
         # Window icon — saltata su macOS: non usata dal sistema e crasha
@@ -96,7 +224,7 @@ class MainWindow(QMainWindow):
 
     # ---- UI ----
     def _build_ui(self):
-        central = QWidget()
+        central = CentralWidget()
         self.setCentralWidget(central)
         outer = QVBoxLayout(central)
         outer.setContentsMargins(6, 6, 6, 6)
@@ -104,31 +232,50 @@ class MainWindow(QMainWindow):
 
         splitter = QSplitter(Qt.Horizontal)
 
-        # Left column: file list
+        # Left column: sorgenti + file list
         left = QWidget()
         ll = QVBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
         ll.setSpacing(4)
         self.input_label = QLabel()
         ll.addWidget(self.input_label)
-        self.file_list = FileListWidget()
-        self.file_list.currentRowChanged.connect(self._on_file_selected)
-        ll.addWidget(self.file_list, 1)
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(4)
+
+        # Sorgenti: file / cartella in riga, Ren'Py full-width sotto
+        src_row = QHBoxLayout()
+        src_row.setSpacing(4)
         self.add_btn = QPushButton()
         self.add_btn.clicked.connect(self._add_files)
         self.addfolder_btn = QPushButton()
         self.addfolder_btn.clicked.connect(self._add_folder)
+        src_row.addWidget(self.add_btn)
+        src_row.addWidget(self.addfolder_btn)
+        ll.addLayout(src_row)
         self.renpy_btn = QPushButton()
+        self.renpy_btn.setProperty("primary", True)
         self.renpy_btn.clicked.connect(self._open_renpy)
+        ll.addWidget(self.renpy_btn)
+
+        self.file_list = FileListWidget()
+        self.file_list.currentRowChanged.connect(self._on_file_selected)
+        ll.addWidget(self.file_list, 1)
+
+        # Gestione lista: contatore a sinistra, azioni piccole a destra
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(4)
+        self.count_label = QLabel("0")
+        self.count_label.setStyleSheet("font-size: 11px;")
+        btn_row.addWidget(self.count_label)
+        btn_row.addStretch()
         self.remove_btn = QPushButton()
+        self.remove_btn.setProperty("small", True)
+        self.remove_btn.setProperty("flat", True)
         self.remove_btn.clicked.connect(self._remove_selected)
         self.clear_btn = QPushButton()
+        self.clear_btn.setProperty("small", True)
+        self.clear_btn.setProperty("flat", True)
         self.clear_btn.clicked.connect(self._clear_all)
-        for b in (self.add_btn, self.addfolder_btn, self.renpy_btn,
-                  self.remove_btn, self.clear_btn):
-            btn_row.addWidget(b)
+        btn_row.addWidget(self.remove_btn)
+        btn_row.addWidget(self.clear_btn)
         ll.addLayout(btn_row)
         splitter.addWidget(left)
 
@@ -144,13 +291,13 @@ class MainWindow(QMainWindow):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumHeight(160)
-        self.log.setStyleSheet("QPlainTextEdit{background:#1a1815;color:#d8c8b0;}")
         cl.addWidget(self.log)
         splitter.addWidget(center)
 
         # Right column: settings
         self.settings_panel = SettingsPanel()
         self.settings_panel.changed.connect(self._refresh_preview)
+        self.settings_panel.exportzip_btn.clicked.connect(self._export_zip)
         splitter.addWidget(self.settings_panel)
 
         splitter.setStretchFactor(0, 2)
@@ -162,11 +309,8 @@ class MainWindow(QMainWindow):
         # Action bar + progress
         action_row = QHBoxLayout()
         self.process_btn = QPushButton()
-        self.process_btn.setStyleSheet(
-            "QPushButton{font-weight:bold;padding:6px 14px;"
-            "background:#b8865c;color:#1a1815;border:none;border-radius:4px;}"
-            "QPushButton:hover{background:#c8966c;}"
-            "QPushButton:disabled{background:#3a342c;color:#6a5e4e;}")
+        self.process_btn.setProperty("primary", True)
+        self.process_btn.setMinimumHeight(34)
         self.process_btn.clicked.connect(self._start_processing)
         self.cancel_btn = QPushButton()
         self.cancel_btn.setEnabled(False)
@@ -174,11 +318,7 @@ class MainWindow(QMainWindow):
 
         # Panic button: restore backup
         self.restore_btn = QPushButton()
-        self.restore_btn.setStyleSheet(
-            "QPushButton{padding:6px 10px;"
-            "background:#5a2a2a;color:#e8d0d0;border:1px solid #8a3a3a;border-radius:4px;}"
-            "QPushButton:hover{background:#6a3a3a;}"
-            "QPushButton:disabled{background:#3a342c;color:#6a5e4e;border:none;}")
+        self.restore_btn.setProperty("danger", True)
         self.restore_btn.clicked.connect(self._restore_backup)
 
         self.progress = QProgressBar()
@@ -190,6 +330,11 @@ class MainWindow(QMainWindow):
         action_row.addWidget(self.restore_btn)
         action_row.addWidget(self.progress, 1)
         action_row.addWidget(self.progress_label)
+        self.info_btn = QPushButton("ⓘ")
+        self.info_btn.setProperty("flat", True)
+        self.info_btn.setFixedWidth(30)
+        self.info_btn.clicked.connect(self._about)
+        action_row.addWidget(self.info_btn)
         outer.addLayout(action_row)
 
     def _build_menu(self):
@@ -243,10 +388,11 @@ class MainWindow(QMainWindow):
         self.input_label.setText(tr("input_images"))
         self.add_btn.setText(tr("add_file"))
         self.addfolder_btn.setText(tr("add_folder"))
-        self.renpy_btn.setText(tr("renpy_btn"))
+        self.renpy_btn.setText(tr("renpy_scan_btn"))
         self.renpy_btn.setToolTip(tr("renpy_btn_tip"))
         self.remove_btn.setText(tr("remove_selected"))
         self.clear_btn.setText(tr("clear"))
+        self._update_count()
         self.preview_label.setText(tr("crop_preview"))
         self.process_btn.setText(tr("start_processing"))
         self.cancel_btn.setText(tr("cancel"))
@@ -316,11 +462,15 @@ class MainWindow(QMainWindow):
                 added += 1
         self._log(tr("added_n_from_renpy", n=added))
         self._update_count()
+        if added > 0:
+            self.settings_panel.set_output_mode("inplace")
         if self.file_list.count() > 0:
             self.file_list.setCurrentRow(0)
 
     def _update_count(self):
         n = self.file_list.count()
+        self.count_label.setText(tr("images_count", n=n))
+        self.file_list.viewport().update()
         self.progress_label.setText(f"0 / {n}")
         self.progress.setRange(0, max(n, 1))
         self.progress.setValue(0)
@@ -358,13 +508,7 @@ class MainWindow(QMainWindow):
 
         if in_place:
             pass
-        else:
-            if not out_dir:
-                d = QFileDialog.getExistingDirectory(self, tr("select_dest_folder"))
-                if not d:
-                    return
-                out_dir = d
-                self.settings_panel.outdir_edit.setText(out_dir)
+        elif out_dir:
             if not os.path.isdir(out_dir):
                 QMessageBox.warning(self, tr("invalid_folder"),
                                     tr("invalid_folder_msg", path=out_dir))
@@ -381,8 +525,10 @@ class MainWindow(QMainWindow):
 
         if in_place:
             self._log(tr("batch_start_inplace", n=len(paths)))
-        else:
+        elif out_dir:
             self._log(tr("batch_start_outdir", n=len(paths), path=out_dir))
+        else:
+            self._log(tr("batch_start_srcfolder", n=len(paths)))
         if job.upscale_settings.enabled:
             self._log(tr("upscale_info", scale=job.upscale_settings.scale,
                          model=job.upscale_settings.model))
@@ -415,6 +561,55 @@ class MainWindow(QMainWindow):
     def _on_thread_finished(self):
         self._worker = None
         self._thread = None
+
+    # ---- Export ZIP (distribuzione immagini processate) ----
+    def _export_zip(self):
+        import zipfile
+
+        paths = self.file_list.get_paths()
+        if not paths:
+            QMessageBox.information(self, tr("no_images"), tr("no_images_msg"))
+            return
+
+        # Base relativa: la cartella game/ se le immagini vengono da un
+        # gioco Ren'Py, altrimenti il prefisso comune.
+        abs_paths = [os.path.abspath(p) for p in paths]
+        game_dir = ""
+        parts = abs_paths[0].split(os.sep)
+        for i, part in enumerate(parts):
+            if part == "game":
+                candidate = os.sep.join(parts[:i + 1])
+                if all(p.startswith(candidate + os.sep) for p in abs_paths):
+                    game_dir = candidate
+                break
+        if game_dir:
+            base = game_dir
+            game_name = os.path.basename(os.path.dirname(game_dir)) or "game"
+            suggested = f"{game_name}-HD.zip"
+        else:
+            base = os.path.commonpath(abs_paths)
+            if os.path.isfile(base):
+                base = os.path.dirname(base)
+            suggested = "imageforge-export.zip"
+
+        out_path, _ = QFileDialog.getSaveFileName(
+            self, tr("exportzip_save"), suggested, "ZIP (*.zip)")
+        if not out_path:
+            return
+
+        try:
+            with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                for p in abs_paths:
+                    arc = os.path.relpath(p, base)
+                    zf.write(p, arc)
+            self._log(tr("exportzip_done", n=len(paths), path=out_path))
+            QMessageBox.information(
+                self, tr("exportzip_done_title"),
+                tr("exportzip_done_msg", n=len(paths), path=out_path))
+        except Exception as e:
+            self._log(tr("restore_error", e=e))
+            QMessageBox.critical(self, tr("restore_error_title"),
+                                 tr("restore_error_msg", e=e))
 
     # ---- Restore Backup (panic button) ----
     def _restore_backup(self):
@@ -511,16 +706,7 @@ class MainWindow(QMainWindow):
 
     # ---- About ----
     def _about(self):
-        from . import __version__
-        from .upscaler import status_message
-        QMessageBox.about(
-            self, "RenPy ImageForge",
-            tr("about_text",
-               version=__version__,
-               pyver=platform.python_version(),
-               machine=platform.machine(),
-               status=status_message())
-        )
+        InfoDialog(self).exec()
 
     def closeEvent(self, e):
         if self._thread and self._thread.isRunning():
@@ -544,6 +730,42 @@ def _run_child_script():
     return False
 
 
+def _set_macos_dock_icon(icon_path: str):
+    """Forza l'icona del Dock: un processo python non bundled eredita
+    l'icona generica, il Dock la legge solo dal bundle .app."""
+    try:
+        import ctypes
+        from ctypes.util import find_library
+        objc = ctypes.CDLL(find_library("objc"))
+        objc.objc_getClass.restype = ctypes.c_void_p
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        objc.objc_msgSend.restype = ctypes.c_void_p
+
+        def msg(obj, sel_name, *args):
+            sel = objc.sel_registerName(sel_name)
+            objc.objc_msgSend.argtypes = (
+                [ctypes.c_void_p, ctypes.c_void_p] + [ctypes.c_void_p] * len(args))
+            return objc.objc_msgSend(obj, sel, *args)
+
+        NSString = objc.objc_getClass(b"NSString")
+        objc.objc_msgSend.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p]
+        ns_path = objc.objc_msgSend(
+            NSString, objc.sel_registerName(b"stringWithUTF8String:"),
+            os.fsencode(icon_path))
+
+        NSImage = objc.objc_getClass(b"NSImage")
+        img = msg(NSImage, b"alloc")
+        img = msg(img, b"initWithContentsOfFile:", ns_path)
+        if not img:
+            return
+        NSApplication = objc.objc_getClass(b"NSApplication")
+        msg(msg(NSApplication, b"sharedApplication"), b"setApplicationIconImage:", img)
+    except Exception:
+        pass
+
+
 def main():
     if _run_child_script():
         sys.exit(0)
@@ -553,32 +775,14 @@ def main():
     app.setStyle("Fusion")
 
     icon_path = Path(__file__).resolve().parent.parent / "img" / "icon.iconset" / "icon_256x256.png"
-    if sys.platform != "darwin" and icon_path.is_file():
+    if sys.platform == "darwin":
+        _set_macos_dock_icon(str(icon_path))
+    elif icon_path.is_file():
         app.setWindowIcon(QIcon(str(icon_path)))
 
-    # Dark warm theme with bronze/gold accents (logo palette)
-    from PySide6.QtGui import QPalette, QColor
-    C_BG = QColor(26, 24, 21)
-    C_BASE = QColor(34, 31, 27)
-    C_ALT = QColor(42, 38, 33)
-    C_TEXT = QColor(232, 226, 214)
-    C_BTN = QColor(46, 41, 35)
-    C_ACCENT = QColor(184, 134, 92)
-    C_ACCENT_TEXT = QColor(26, 24, 21)
-    pal = app.palette()
-    pal.setColor(QPalette.Window, C_BG)
-    pal.setColor(QPalette.Base, C_BASE)
-    pal.setColor(QPalette.AlternateBase, C_ALT)
-    pal.setColor(QPalette.Text, C_TEXT)
-    pal.setColor(QPalette.Button, C_BTN)
-    pal.setColor(QPalette.ButtonText, C_TEXT)
-    pal.setColor(QPalette.WindowText, C_TEXT)
-    pal.setColor(QPalette.Highlight, C_ACCENT)
-    pal.setColor(QPalette.HighlightedText, C_ACCENT_TEXT)
-    pal.setColor(QPalette.ToolTipBase, C_BASE)
-    pal.setColor(QPalette.ToolTipText, C_TEXT)
-    pal.setColor(QPalette.PlaceholderText, QColor(120, 110, 95))
-    app.setPalette(pal)
+    # Tema centralizzato (palette dal logo)
+    from .theme import apply_theme
+    apply_theme(app)
 
     w = MainWindow()
     w.show()

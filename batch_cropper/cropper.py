@@ -117,9 +117,10 @@ def compute_resize_size(size: Tuple[int, int],
                         target: Tuple[int | None, int | None]) -> Tuple[int, int]:
     """Calcola la dimensione finale dopo resize mantenendo le proporzioni.
 
-    target: (width, height). Se uno dei due è None, l'asse viene derivato
-    dall'altro mantenendo il ratio. Se entrambi valorizzati, usa entrambi
-    (stretch consentito solo se esplicito).
+    target: (width, height) = bounding box massimo. Se uno dei due è None,
+    l'asse viene derivato dall'altro mantenendo il ratio. Se entrambi
+    valorizzati, l'immagine viene fittata DENTRO il box mantenendo le
+    proporzioni (mai stretch/squash).
     """
     w, h = size
     tw, th = target
@@ -133,7 +134,9 @@ def compute_resize_size(size: Tuple[int, int],
         new_w = tw
         new_h = int(round(h * tw / w))
         return (new_w, new_h)
-    return (tw, th)
+    # fit nel box preservando il ratio
+    scale = min(tw / w, th / h)
+    return (int(round(w * scale)), int(round(h * scale)))
 
 
 def process_image(src_path: str, dst_path: str, settings: CropSettings) -> Tuple[int, int]:

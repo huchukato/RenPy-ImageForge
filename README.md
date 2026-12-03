@@ -1,149 +1,93 @@
-<p align="center">
-  <img src="img/icon.iconset/icon_512x512.png" width="200" alt="RenPy ImageForge logo">
-</p>
+# 🖼️ Ren'Py ImageForge
 
-<h1 align="center">RenPy ImageForge</h1>
+![RenPy ImageForge](img/banner.jpeg)
 
-<p align="center">
-  A cross-platform tool for batch cropping images with fixed aspect ratio,
-  resizing, AI upscaling (Real-ESRGAN ncnn/Vulkan), and Ren'Py game
-  integration (archive extraction, image scanning, in-place replacement).
-  Runs on macOS, Linux, and Windows.
-</p>
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+![GUI](https://img.shields.io/badge/GUI-PySide6-green)
+![Status](https://img.shields.io/badge/Status-Active-brightgreen)
+[![🇮🇹 Italiano](https://img.shields.io/badge/🇮🇹-Italiano-green?style=flat-square)](README.it.md)
 
-<p align="center">
-  <a href="README.it.md">Italian documentation</a> ·
-  <a href="UPDATE.md">Changelog</a>
-</p>
+> A GUI tool for **AI upscaling** (Real-ESRGAN ncnn/Vulkan), aspect-ratio cropping and batch image processing — with deep **Ren'Py game integration**: archive extraction, image scanning, in-place replacement. Runs on macOS, Linux and Windows.
+
+![RenPy ImageForge GUI](img/gui.png)
+
+**[Download the latest release](https://github.com/huchukato/RenPy-ImageForge/releases/latest)**
 
 ---
 
-<p align="center">
-  <img src="img/gui.png" width="800" alt="RenPy ImageForge GUI">
-</p>
+## ✨ Features
+
+| Feature | Description |
+|---|---|
+| ⚡ **Pure upscale presets** | `x2` / `x4` buttons: AI upscale only — no crop, no resize, keeps the source format. Output lands next to the input as `name_x2.jpg` |
+| 🎯 **Fit-to presets** | `1080p` / `1440p` / `4K` / `Custom` — every image fits inside the target box keeping its aspect ratio (landscape and portrait alike) |
+| ✂️ **Aspect-ratio crop** | Presets (16:9, 2:3, 1:1, …) or custom, with a compact 9-point anchor grid |
+| 🤖 **Real-ESRGAN AI** | Bundled ncnn/Vulkan binary + models — no install. Metal on Apple Silicon, Vulkan elsewhere. Smart-skip uses LANCZOS when AI isn't needed |
+| 🎮 **Ren'Py scan** | Extracts `.rpa`, decompiles `.rpyc`, finds images used in `scene`/`show` only — no menus, buttons or UI clutter |
+| 📥 **In-place overwrite** | Processed images overwrite the originals in `game/` (Ren'Py prefers loose files over archives) with automatic ZIP backup |
+| 📦 **Export ZIP** | Package the processed images as `GameName-HD.zip` — ready to share with other owners of the game |
+| 🗂️ **Flexible output** | Save to a folder, or next to each source file with an automatic `_xN` suffix. Format: webp/png/jpg or *same as source* |
+| 🌐 **EN / IT / ES UI** | English, Italian and Spanish interface |
 
 ---
 
-Built for the use case: you have a bunch of images (e.g. webp 1620x1080),
-crop them to a specific aspect ratio (e.g. 16:9), then upscale to full HD
-(1920x1080) with an AI model.
-
-## Requirements
-
-- macOS (Apple Silicon or Intel), Linux, or Windows 10+
-- Python 3.10+
-- [uv](https://docs.astral.sh/uv/) (package manager, auto-installs dependencies)
-- Real-ESRGAN ncnn bundled in `vendor/` (already included)
-
-## Quick start
+## 🚀 Quick Start
 
 **macOS / Linux:**
 ```bash
-cd /path/to/RenPy-ImageForge
 ./start.sh
 ```
 
 **Windows:**
 ```bat
-cd \path\to\RenPy-ImageForge
 start.bat
 ```
 
-`uv` automatically creates the venv and installs dependencies from
-`pyproject.toml` on first run. No manual setup required.
+`uv` creates the venv and installs dependencies from `pyproject.toml` on first run.
 
-## Usage
+---
 
-### Batch mode (default)
+## 🔧 Workflows
 
-1. **Add images**: drag files/folders into the left list, or use
-   `+ File` / `+ Folder` (or File menu).
-2. **Configure crop** (right panel):
-   - **Aspect ratio**: presets (16:9, 2:3, 1:1, ...) or custom W:H, or "None".
-   - **Anchor**: 3x3 grid to choose where to anchor the crop
-     (center, top-left, etc.).
-3. **Final resize** (optional): target size in pixels. Use `auto`
-   (minimum spinbox value) to keep aspect ratio on one axis.
-4. **Output**: format (webp/png/jpg), quality, name suffix, destination folder.
-5. **AI upscaling** (optional): enable Real-ESRGAN with scale x2/x3/x4 and
-   model (anime/photo). Upscaling happens **after** crop and **before** final
-   resize, so the AI works at the maximum available resolution.
-6. **Start processing**: batch runs in background with progress bar and log.
+### Upscale a single image (or a folder of them)
 
-### Ren'Py mode (File > Open Ren'Py game...)
+1. Drag the image(s) in, or use `+ File` / `+ Folder`
+2. Click **`x2`** or **`x4`** in the *Upscale* row
+3. **Start processing** — you get `name_x2.ext` next to the source, same format, no crop, no resize
 
-To scan a Ren'Py game and find non-full-HD images among thousands of files:
+### Upscale a Ren'Py game to 1080p/1440p
 
-1. **File > Open Ren'Py game...** (Ctrl+R)
-2. **Browse** and select the `.app` or game folder
-3. **Scan**: the tool extracts `.rpa` (rpatool), decompiles `.rpyc` (unrpyc)
-   and analyzes `.rpy` to find images used in `scene`/`show` statements
-   — excludes menus, buttons, UI
-4. **Image table**: each row shows name, file, resolution and status
-   (full HD / above / below / unknown)
-5. **Filter**: "Only non-full-HD (below)" to see only images to upscale,
-   or "Only non-full-HD (all)" for all off-target ones
-6. **Select visible** and **Add to batch list**
-7. Back in the main window, configure crop + upscale (1080p preset) and
-   start processing
-
-Processed images overwrite the originals in the `game/` folder: Ren'Py reads
-loose files before `.rpa` archives, so no repacking is needed.
+1. **Scan Ren'Py game…** — select the `.app` or game folder
+2. The tool extracts archives, decompiles scripts and lists the images actually shown in `scene`/`show` statements
+3. Filter *non-full-HD*, select, add to batch
+4. Pick a **Fit to** preset (e.g. `1440p`) — all images come out at exactly that box, aspect preserved
+5. Output is already on **Overwrite in game** — press Start. Originals are backed up to `imageforge_backup.zip` first
+6. Optional: **Export ZIP for distribution** to share the HD patch
 
 ### Per-image pipeline
 
 ```
-original ──crop(aspect ratio, anchor)──> cropped
-        ──(optional) AI upscale xN──>  enlarged
-        ──(optional) final resize──>  output (chosen format/quality)
+source ──crop (aspect + anchor)──> ──AI upscale xN──> ──fit-to resize──> output
 ```
 
-If upscaling is disabled: `original ──crop + resize──> output`.
+The final resize is *fit-inside*: the target is a bounding box, never a distortion. If the AI isn't needed (source already larger than target), it's skipped automatically.
 
-## Real-ESRGAN models
+---
 
-| Model | Use case | Scale |
+## 🤖 Real-ESRGAN models
+
+| Model | Best for | Scales |
 |---|---|---|
-| `realesr-animevideov3` | Anime/illustrations, fast (default) | 2/3/4 |
+| `realesr-animevideov3` | Anime/illustrations, fast (default) | 2 / 3 / 4 |
 | `realesrgan-x4plus` | Photorealistic/general, high quality | 4 |
 | `realesrgan-x4plus-anime` | Anime, high quality | 4 |
 
-The UI automatically keeps model and scale consistent: selecting an
-x4-only model forces scale x4, while switching to scale 2/3 switches
-the model to `realesr-animevideov3`.
+The UI keeps model and scale consistent automatically (x4-only models force scale 4). Model descriptions appear on hover in the dropdown.
 
-On Apple Silicon inference uses **Metal** via MoltenVK (verified on M2).
-On Linux/Windows uses **Vulkan**.
+---
 
-## Project structure
-
-```
-RenPy-ImageForge/
-├── start.sh                        # launcher (uv)
-├── build.sh                        # build .app/.dmg/.zip/.tar.gz
-├── pyproject.toml                  # dependencies + metadata
-├── UPDATE.md                       # changelog
-├── batch_cropper/
-│   ├── __init__.py
-│   ├── __main__.py                 # entry point (python -m batch_cropper)
-│   ├── app.py                      # main GUI (PySide6)
-│   ├── cropper.py                  # crop/resize logic (Pillow)
-│   ├── upscaler.py                 # Real-ESRGAN ncnn wrapper
-│   ├── workers.py                  # QThread batch worker
-│   ├── renpy.py                    # Ren'Py integration (extraction + scan)
-│   └── widgets/
-│       ├── __init__.py             # CropPreviewWidget
-│       ├── settings_panel.py       # settings panel
-│       └── renpy_dialog.py         # Ren'Py game scan dialog
-└── vendor/
-    └── realesrgan-ncnn-vulkan/     # binary + models (bundled)
-        ├── realesrgan-ncnn-vulkan
-        └── models/
-```
-
-## Build
-
-Create distributable packages (DMG/ZIP/TAR.GZ):
+## 🛠️ Build
 
 ```bash
 ./build.sh              # full build + all packages
@@ -151,45 +95,22 @@ Create distributable packages (DMG/ZIP/TAR.GZ):
 ./build.sh --source     # source distributions only
 ```
 
-Output in `dist/`:
-- `RenPy-ImageForge-vX.Y.Z-macOS.dmg` — macOS installer
-- `RenPy-ImageForge-vX.Y.Z-macOS.zip` — macOS generic
-- `RenPy-ImageForge-vX.Y.Z-Linux.tar.gz` — Linux binary
-- `RenPy-ImageForge-vX.Y.Z-Windows.zip` — Windows binary
-- `RenPy-ImageForge-vX.Y.Z-source.tar.gz` — source (Linux)
-- `RenPy-ImageForge-vX.Y.Z-source.zip` — source (Windows)
+Output in `dist/`: DMG, ZIP, TAR.GZ for macOS / Windows / Linux.
 
-## Ren'Py integration
+---
 
-The Ren'Py mode uses **UnRen Tools** from the
-[`RenPy-Fan-Video`](https://github.com/...) project (sibling directory):
+## ⚙️ Notes
 
-- `rpatool` for `.rpa` archive extraction
-- `unrpyc.py` + `decompiler/` for `.rpyc` decompilation
+- **Ren'Py tools**: uses UnRen Tools (`rpatool` + `unrpyc`) from the sibling [`RenPy-Fan-Video`](https://github.com/huchukato/RenPy-Fan-Video) project. Override path with `UNREN_TOOLS_DIR`
+- **Env overrides**: `REALESRGAN_BIN`, `REALESRGAN_MODELS`, `PYTHON`
+- **Restore Backup** button rolls back an in-place batch from the automatic ZIP
 
-Default path: `../RenPy-Fan-Video/UnRen Tools/UnRen Tools/`.
-Override with the `UNREN_TOOLS_DIR` environment variable.
+See [CHANGELOG.md](CHANGELOG.md) for the release history.
 
-The scan analyzes decompiled `.rpy` files to find `scene`/`show` references
-and resolves them to files on disk — considers **only game images**,
-excluding menus, buttons and UI. For each image it reads the resolution
-with PIL and classifies it against the full-HD target.
+---
 
-## Environment variables (advanced)
+## 🙏 Credits
 
-- `REALESRGAN_BIN`: path to `realesrgan-ncnn-vulkan` binary (override bundle).
-- `REALESRGAN_MODELS`: path to `models/` folder (override bundle).
-- `PYTHON`: Python interpreter to use in `start.sh` (default: `uv run python`).
-
-## Troubleshooting
-
-- **"Real-ESRGAN not found"**: verify `vendor/realesrgan-ncnn-vulkan/`
-  contains the executable binary and `models/` folder. Re-download from the
-  [release v0.2.0](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/releases/tag/v0.2.0).
-- **Collage/garbled output after upscale**: this happened when an x4-only
-  model was used with scale x2/x3. The UI now prevents this combination
-  automatically.
-- **GPU out of memory (VK_ERROR_DEVICE_LOST)**: the upscaler now detects
-  GPU OOM and retries with a smaller tile size automatically. No manual
-  tile size tuning needed.
-- **HEIC won't open**: `pip install pillow-heif` (already in dependencies).
+- Tool by **[huchukato](https://f95zone.to/members/huchukato.11155677/)** (F95Zone)
+- UnRen Tools by **huchukato, goobdoob, jimmy5 & Sam**
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) ncnn/Vulkan builds by **xinntao**

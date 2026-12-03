@@ -97,11 +97,11 @@ class CropPreviewWidget(QWidget):
         painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
 
         w, h = self.width(), self.height()
-        bg = QColor(26, 24, 21)  # #1a1815 sfondo caldo del logo
+        bg = QColor(24, 26, 30, 235)  # charcoal ardesia semi-trasparente
         painter.fillRect(0, 0, w, h, bg)
 
         if self._pixmap is None or self._pixmap.isNull():
-            painter.setPen(QColor(140, 128, 110))  # grigio caldo
+            painter.setPen(QColor(138, 145, 156))  # acciaio dim
             painter.setFont(QFont(".AppleSystemUIFont", 11))
             painter.drawText(self.rect(), Qt.AlignCenter,
                              self._info_text or "Nessuna immagine")
@@ -140,13 +140,13 @@ class CropPreviewWidget(QWidget):
             painter.fillRect(QRectF(rx1, ry0, disp_x + disp_w - rx1, ry1 - ry0), mask)
 
             # Bordo crop
-            pen = QPen(QColor(200, 150, 90), 2)  # bronzo/oro del logo
+            pen = QPen(QColor(63, 184, 165), 2)  # teal iridescente del logo
             painter.setPen(pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawRect(rect)
 
             # Terzi (rule of thirds)
-            pen_thin = QPen(QColor(200, 150, 90, 120), 1)  # bronzo semi-trasparente
+            pen_thin = QPen(QColor(63, 184, 165, 120), 1)  # teal semi-trasparente
             painter.setPen(pen_thin)
             for i in (1, 2):
                 x = rx0 + (rx1 - rx0) * i / 3
@@ -161,7 +161,7 @@ class CropPreviewWidget(QWidget):
         fw, fh = self._final_size
 
         # Riga 1: pipeline con frecce
-        painter.setPen(QColor(210, 200, 185))  # avorio caldo
+        painter.setPen(QColor(200, 205, 212))  # acciaio chiaro
         painter.setFont(QFont(".AppleSystemUIFont", 9))
         if self._crop_box is not None:
             crop_label = f"crop {cw}x{ch}"
@@ -184,7 +184,7 @@ class CropPreviewWidget(QWidget):
         painter.drawText(QRectF(0, h - info_h, w, 20), Qt.AlignCenter, pipeline)
 
         # Riga 2: etichetta "Finale" evidenziata
-        painter.setPen(QColor(200, 150, 90))  # bronzo/oro del logo
+        painter.setPen(QColor(63, 184, 165))  # teal iridescente
         painter.setFont(QFont(".AppleSystemUIFont", 10, QFont.Bold))
         painter.drawText(QRectF(0, h - 22, w, 22), Qt.AlignCenter,
                          f"Risultato finale: {fw}x{fh}")

@@ -74,7 +74,8 @@ class BatchWorker(QObject):
             # Mantieni nome e cartella originali, cambia solo estensione
             base, _ = os.path.splitext(src)
             return f"{base}.{out_ext}"
-        return os.path.join(self.job.output_dir, f"{name}.{out_ext}")
+        out_dir = self.job.output_dir or os.path.dirname(src)
+        return os.path.join(out_dir, f"{name}.{out_ext}")
 
     @staticmethod
     def _read_image_size(path: str) -> tuple[int, int]:
@@ -146,7 +147,7 @@ class BatchWorker(QObject):
         total = len(self.job.inputs)
 
         # Prepara cartelle
-        if not self.job.in_place:
+        if not self.job.in_place and self.job.output_dir:
             os.makedirs(self.job.output_dir, exist_ok=True)
 
         # === FASE 0: backup automatico in ZIP prima di elaborare ===
@@ -171,8 +172,16 @@ class BatchWorker(QObject):
 
                 basename = os.path.basename(src)
                 name, _ = os.path.splitext(basename)
-                if self.job.suffix and not self.job.in_place:
-                    name = f"{name}{self.job.suffix}"
+                if not self.job.in_place:
+                    suf = self.job.suffix
+                    if not suf and not self.job.output_dir:
+                        # salva accanto al sorgente: nome diverso obbligatorio
+                        if self.job.upscale_settings.enabled:
+                            suf = f"_x{self.job.upscale_settings.scale}"
+                        else:
+                            suf = "_out"
+                    if suf:
+                        name = f"{name}{suf}"
 
                 # Progress: se c'è stato backup, mappa su seconda metà
                 if self.job.in_place:
@@ -205,7 +214,9 @@ class BatchWorker(QObject):
 
                         if self.job.upscale_settings.enabled and final_target:
                             tw, th = final_target
-                            scale_needed = max(tw / crop_w, th / crop_h) if crop_w > 0 else 0
+                            # semantica bounding box (come compute_resize_size):
+                            # la scala reale e' il min, non il max
+                            scale_needed = min(tw / crop_w, th / crop_h) if crop_w > 0 else 0
                             if scale_needed <= 1.0:
                                 self.log.emit(
                                     tr("worker_skip_ai_above", w=crop_w, h=crop_h, tw=tw, th=th))
@@ -237,6 +248,8 @@ class BatchWorker(QObject):
                                 out_ext = self.job.crop_settings.output_format
                         else:
                             out_ext = self.job.crop_settings.output_format
+                            if out_ext == "original":
+                                out_ext = os.path.splitext(src)[1].lstrip(".").lower() or "png"
 
                         out_path = self._compute_output_path(src, name, out_ext)
                         final_settings = CropSettings(
@@ -250,6 +263,8 @@ class BatchWorker(QObject):
                     else:
                         # Solo crop+resize -> file finale diretto in output_dir
                         out_ext = self.job.crop_settings.output_format
+                        if out_ext == "original":
+                            out_ext = os.path.splitext(src)[1].lstrip(".").lower() or "png"
                         out_path = self._compute_output_path(src, name, out_ext)
                         self.log.emit(tr("worker_crop", name=basename))
                         final_size = process_image(src, out_path, self.job.crop_settings)
