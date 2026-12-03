@@ -113,4 +113,5 @@ See [CHANGELOG.md](CHANGELOG.md) for the release history.
 
 - Tool by **[huchukato](https://f95zone.to/members/huchukato.11155677/)** (F95Zone)
 - UnRen Tools by **huchukato, goobdoob, jimmy5 & Sam**
+- unrpyc by **[CensoredUsername](https://github.com/CensoredUsername/unrpyc)**, updated by **huchukato** for Ren'Py 8.5/8.6 decompilation ([fork](https://github.com/huchukato/unrpyc))
 - [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) ncnn/Vulkan builds by **xinntao**
