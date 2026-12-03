@@ -40,7 +40,7 @@ except Exception:
 # --------------------------------------------------------------------------- #
 
 # Default: cerca nel progetto RenPy-Fan-Video sibling
-_DEFAULT_UNREN = Path(__file__).resolve().parent.parent.parent / "RenPy-Fan-Video" / "UnRen Tools" / "UnRen Tools"
+_DEFAULT_UNREN = Path(__file__).resolve().parent.parent / "UnRen Tools"
 
 
 def get_unren_tools_dir() -> Path:

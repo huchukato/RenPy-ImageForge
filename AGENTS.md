@@ -62,8 +62,8 @@ process_image('u.png','f.webp', CropSettings(resize_after=(1920,1080), output_fo
   con PIL. Logica di scansione adattata da `RenPy-Fan-Video/fv_scanner.py`.
 - `batch_cropper/widgets/renpy_dialog.py`: dialog con tabella immagini, filtri
   per risoluzione, selezione e invio alla lista batch.
-- UnRen Tools path: `UNREN_TOOLS_DIR` env var, default
-  `../RenPy-Fan-Video/UnRen Tools/UnRen Tools/`.
+- UnRen Tools path: `UNREN_TOOLS_DIR` env var, default `UnRen Tools/` in-repo
+  (bundled nell'app via spec).
 - Considera SOLO immagini referenziate in scene/show (no menu/UI/bottoni).
 - Target full-HD configurabile nel dialog (default 1920x1080).
 - Le immagini processate sovrascrivono gli originali in game/ (Ren'Py legge
