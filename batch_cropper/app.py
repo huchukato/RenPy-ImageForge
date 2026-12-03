@@ -84,9 +84,10 @@ class MainWindow(QMainWindow):
         self.resize(1280, 820)
         self._worker = None
         self._thread = None
-        # Window icon
+        # Window icon — saltata su macOS: non usata dal sistema e crasha
+        # Qt in toCGImage su macOS recenti
         icon_path = Path(__file__).resolve().parent.parent / "img" / "icon.iconset" / "icon_256x256.png"
-        if icon_path.is_file():
+        if sys.platform != "darwin" and icon_path.is_file():
             self.setWindowIcon(QIcon(str(icon_path)))
         self._build_ui()
         self._build_menu()
@@ -552,7 +553,7 @@ def main():
     app.setStyle("Fusion")
 
     icon_path = Path(__file__).resolve().parent.parent / "img" / "icon.iconset" / "icon_256x256.png"
-    if icon_path.is_file():
+    if sys.platform != "darwin" and icon_path.is_file():
         app.setWindowIcon(QIcon(str(icon_path)))
 
     # Dark warm theme with bronze/gold accents (logo palette)
