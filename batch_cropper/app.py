@@ -536,6 +536,8 @@ def _run_child_script():
         script = sys.argv[2]
         sys.argv = [script] + sys.argv[3:]
         sys.path.insert(0, str(Path(script).resolve().parent))
+        sys.modules["multiprocessing"] = None
+        sys.modules["_multiprocessing"] = None
         runpy.run_path(script, run_name="__main__")
         return True
     return False
