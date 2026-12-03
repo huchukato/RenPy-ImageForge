@@ -4,6 +4,29 @@ All RenPy ImageForge releases with their respective release notes.
 
 ---
 
+## [0.4.0] — 2026-12-03
+
+GUI redesign release: the settings panel now mirrors the real processing pipeline, the app wears the logo's palette and artwork, and pure AI upscaling is a two-click operation.
+
+### Added
+
+- **Pure upscale presets `x2`/`x4`**: AI upscale only — no crop, no resize, keeps the source format. Output lands next to the input as `name_xN.ext`. Empty destination now means "same folder as the source" with automatic `_xN`/`_out` suffix.
+- **Fit-to target presets**: `1080p`/`1440p`/`4K`/`Custom`/`Original` — every image fits inside the target box preserving aspect ratio (portraits are no longer squashed to landscape).
+- **Output modes**: "Overwrite in game (Ren'Py)" vs "Save to folder" radio — the panel adapts to the context; **Export ZIP for distribution** packages processed images as `GameName-HD.zip` ready to share.
+- **Window background** painted from the logo artwork (cover-scaled on resize, dimmed veil, semi-transparent panels) + new theme from the logo palette (charcoal/steel/teal).
+- **Info dialog** with banner, author/license, GitHub link and BuyMeACoffee button (ⓘ button + Help → About).
+- **macOS Dock icon** for dev runs via `NSApplication.setApplicationIconImage` (ctypes, no extra deps).
+- Input column rebuilt: clear sources (`+ File` / `+ Folder` / `Scan Ren'Py game…`), empty-state hint, image counter, compact Remove/Clear.
+
+### Changed
+
+- Settings panel reorganized in true pipeline order: target → `1 · Crop` → `2 · AI Upscale` → `3 · Output`, with a live summary line; advanced options (tile size, TTA) collapsed.
+- Model combo shows names only; descriptions moved to localized (EN/IT/ES) hover tooltips.
+- Anchor selector replaced by a compact 9-dot grid widget.
+- Smart-skip now uses `min()` scale factor: oversized images are resized with LANCZOS instead of wasting an AI pass.
+- New README (EN/IT) with banner, badges and feature table.
+- `format` option "Same as source" available in folder mode.
+
 ## [0.3.2] — 2026-12-03
 
 ### Fixed
