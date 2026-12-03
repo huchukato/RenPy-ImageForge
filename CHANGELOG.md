@@ -4,7 +4,7 @@ All RenPy ImageForge releases with their respective release notes.
 
 ---
 
-## v0.3.0 — 2026-09-09
+## [0.3.0] — 2026-09-09
 
 Maintenance release focused on upscaler reliability and UI clarity.
 
@@ -47,7 +47,7 @@ Maintenance release focused on upscaler reliability and UI clarity.
 
 ---
 
-## v0.2.0 — 2026-08-28
+## [0.2.0] — 2026-08-28
 
 First public release of RenPy ImageForge — cross-platform tool
 (macOS, Linux, Windows) for batch image cropping, resizing, AI upscaling,
