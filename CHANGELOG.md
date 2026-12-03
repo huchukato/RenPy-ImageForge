@@ -4,6 +4,12 @@ All RenPy ImageForge releases with their respective release notes.
 
 ---
 
+## [0.3.1] — 2026-12-03
+
+### Added
+
+- Automated release builds via GitHub Actions: DMG (macOS), ZIP (Windows) and TAR.GZ (Linux) published on GitHub Releases.
+
 ## [0.3.0] — 2026-09-09
 
 Maintenance release focused on upscaler reliability and UI clarity.
