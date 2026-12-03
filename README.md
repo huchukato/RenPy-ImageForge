@@ -8,6 +8,7 @@
 ![Status](https://img.shields.io/badge/Status-Active-brightgreen)
 [![🇮🇹 Italiano](https://img.shields.io/badge/🇮🇹-Italiano-green?style=flat-square)](README.it.md)
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/S6S21U9QDE)
 > A GUI tool for **AI upscaling** (Real-ESRGAN ncnn/Vulkan), aspect-ratio cropping and batch image processing — with deep **Ren'Py game integration**: archive extraction, image scanning, in-place replacement. Runs on macOS, Linux and Windows.
 
 ![RenPy ImageForge GUI](img/gui.png)
