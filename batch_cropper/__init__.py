@@ -2,4 +2,4 @@
 di giochi Ren'Py. Real-ESRGAN ncnn/Metal su Apple Silicon.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
