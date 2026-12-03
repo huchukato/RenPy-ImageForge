@@ -530,7 +530,20 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
 
+def _run_child_script():
+    if len(sys.argv) > 2 and sys.argv[1] == "--run-script":
+        import runpy
+        script = sys.argv[2]
+        sys.argv = [script] + sys.argv[3:]
+        sys.path.insert(0, str(Path(script).resolve().parent))
+        runpy.run_path(script, run_name="__main__")
+        return True
+    return False
+
+
 def main():
+    if _run_child_script():
+        sys.exit(0)
     app = QApplication(sys.argv)
     app.setApplicationName("RenPy ImageForge")
     app.setApplicationDisplayName("RenPy ImageForge")

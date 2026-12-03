@@ -20,6 +20,12 @@ from typing import Callable
 
 from PIL import Image
 
+
+def _python_cmd():
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--run-script"]
+    return [sys.executable]
+
 # pillow-heif per HEIC (opzionale)
 try:
     import pillow_heif  # noqa: F401
@@ -116,7 +122,7 @@ def extract_rpa_files(game_dir: Path,
         log(f"Estrazione di {rpa_file.name}...")
         try:
             result = subprocess.run(
-                [sys.executable, str(rpatool), "-x",
+                _python_cmd() + [str(rpatool), "-x",
                  str(rpa_file), "-o", str(game_dir)],
                 capture_output=True, text=True,
             )
@@ -175,7 +181,7 @@ def decompile_rpyc_files(game_dir: Path,
             progress(start + len(batch), len(rpyc_files))
         try:
             result = subprocess.run(
-                [sys.executable, str(unrpyc), "-c"] + [str(f) for f in batch],
+                _python_cmd() + [str(unrpyc), "-c"] + [str(f) for f in batch],
                 capture_output=True, text=True, cwd=str(game_dir),
             )
             if result.returncode != 0:
