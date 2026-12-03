@@ -58,6 +58,9 @@ jobs:
             --hidden-import "PySide6.QtCore"
             --hidden-import "PySide6.QtGui"
           )
+          for m in argparse ast contextlib copy glob hashlib inspect io operator pathlib pickle pickletools re struct traceback types zlib codecs errno random; do
+            ARGS+=(--hidden-import "$m")
+          done
           if [ "$RUNNER_OS" = "macOS" ]; then
             ARGS+=(--icon "img/logo.icns" --osx-bundle-identifier "com.imageforge.renpy")
           elif [ "$RUNNER_OS" = "Windows" ]; then

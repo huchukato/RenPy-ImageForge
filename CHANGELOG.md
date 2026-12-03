@@ -8,7 +8,7 @@ All RenPy ImageForge releases with their respective release notes.
 
 ### Fixed
 
-- Ren'Py extraction/decompilation in packaged builds: rpatool/unrpyc now run through the app itself (`--run-script`) instead of relaunching the GUI.
+- Ren'Py extraction/decompilation in packaged builds: rpatool/unrpyc now run through the app itself (`--run-script`) instead of relaunching the GUI (decompilation runs single-threaded in packaged builds).
 
 ## [0.3.1] — 2026-12-03
 
